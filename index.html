@@ -159,12 +159,10 @@ td.n,th.n{text-align:center;font-variant-numeric:tabular-nums}
   main{padding:16px 14px 24px}
   h2.pt{font-size:21px}
   .card{padding:16px}
-  /* 2+1 便當格 KPI */
   .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .kpi-card{padding:14px 16px}
   .kpi-card:nth-child(3){grid-column:1 / -1}
   .kpi-num{font-size:26px}
-  /* 雙層緊湊長條圖 */
   .dist-row{grid-template-columns:1fr auto;gap:6px 10px;padding:8px 6px}
   .dist-row .track{grid-column:1 / -1;order:3}
   .rank-row{grid-template-columns:28px 1fr auto;gap:6px 8px;padding:8px 6px}
@@ -174,7 +172,6 @@ td.n,th.n{text-align:center;font-variant-numeric:tabular-nums}
   .cal .d{min-height:66px;padding:4px;font-size:12px}
   .ev{font-size:11px;padding:2px 4px}
 
-  /* 彈窗改為底部滑出 Bottom Sheet */
   .mask{align-items:flex-end;padding:0}
   .modal{border-radius:16px 16px 0 0;max-height:82vh;padding:20px 18px 28px}
 }
@@ -221,6 +218,25 @@ const S = {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const setLoad = on => $('#ld').classList.toggle('on', on);
+
+function bindSearch(selector, onSearch) {
+  const el = $(selector);
+  if (!el) return;
+  let isComposing = false;
+  el.addEventListener('compositionstart', () => { isComposing = true; });
+  el.addEventListener('compositionend', e => {
+    isComposing = false;
+    onSearch(e.target.value);
+  });
+  el.addEventListener('input', e => {
+    if (isComposing) return;
+    onSearch(e.target.value);
+  });
+  el.addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter') e.preventDefault();
+  });
+}
 
 function notifyHeight() {
   if (!IS_EMBED) return;
@@ -289,7 +305,7 @@ async function loadAll() {
 }
 
 const yrActs = () => S.activities.filter(a => String(a.year) === String(S.year));
-const fa = a => (a.name + a.loc + (T[a.t]?.[0] || '')).toLowerCase().includes(S.aq.toLowerCase());
+const fa = a => (a.name + a.loc + (T[a.t]?.[0] || '')).toLowerCase().includes(S.aq.trim().toLowerCase());
 const cnt = () => S.staff.map(p => {
   const c = T.map(() => 0);
   yrActs().forEach(a => { if (!a.cx && a.ac.includes(p.id) && T[a.t]) c[a.t]++; });
@@ -308,6 +324,18 @@ const ICONS = {
   manage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
   roster: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
 };
+
+function bindPageEvents(activePage) {
+  if (activePage === 'cal') {
+    bindSearch('#aq', val => { S.aq = val; renderCalBody(); });
+  } else if (activePage === 'stats') {
+    bindSearch('#sq', val => { S.q = val; renderStatsBody(); });
+  } else if (activePage === 'manage') {
+    bindSearch('#aq', val => { S.aq = val; renderManageBody(); });
+  } else if (activePage === 'roster') {
+    bindSearch('#rq', val => { S.rq = val; renderRosterBody(); });
+  }
+}
 
 function draw() {
   if (IS_EMBED) {
@@ -330,6 +358,7 @@ function draw() {
       <div id="content"></div>
     </main>`;
     $('#content').innerHTML = S.embedTab === 'cal' ? cal() : home();
+    bindPageEvents(S.embedTab);
     notifyHeight();
     return;
   }
@@ -406,6 +435,7 @@ function draw() {
     <div id="content"></div>
   </main>`;
   $('#content').innerHTML = ({ home, cal, stats, manage, roster }[S.page])();
+  bindPageEvents(S.page);
 }
 
 function home() {
@@ -483,36 +513,46 @@ function home() {
   </div>`;
 }
 
-function cal() {
+function buildCalBodyHtml() {
   const y = S.calY, m = S.m;
   const f = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate();
   const ds = d => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  let h = `
+  if (S.view === 'cal') {
+    let h = '<div class="card cal">' + '日一二三四五六'.split('').map(x => `<div class="h">${x}</div>`).join('') + '<div></div>'.repeat(f);
+    for (let d = 1; d <= n; d++) {
+      const list = yrActs().filter(a => a.date === ds(d) && fa(a));
+      h += `<div class="d"><b>${d}</b>${list.map(a => `<span class="ev ${a.cx ? 'x' : ''}" style="background:${T[a.t]?.[1] || '#6b7280'}" onclick="evt('${esc(a.id)}')">${esc(a.name)}</span>`).join('')}</div>`;
+    }
+    return h + '</div>';
+  }
+  const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
+  const list = yrActs().filter(a => a.date.startsWith(ym) && fa(a)).sort((a, b) => a.date.localeCompare(b.date));
+  return `<div class="card">${list.map(a => `<div class="list-row" onclick="evt('${esc(a.id)}')"><span class="tag" style="background:${T[a.t]?.[1] || '#6b7280'}">${T[a.t]?.[0] || '其他'}</span><span>${esc(a.date)} ${esc(a.time)} <b>${esc(a.name)}</b>（${esc(a.loc)}）${a.cx ? '【已取消】' : ''}</span></div>`).join('') || '<p class="mu">本月無活動</p>'}</div>`;
+}
+
+function renderCalBody() {
+  const box = $('#calBody');
+  if (box) {
+    box.innerHTML = buildCalBodyHtml();
+    notifyHeight();
+  }
+}
+
+function cal() {
+  const y = S.calY, m = S.m;
+  return `
   <div class="bar">
     <button class="btn" onclick="shiftMonth(-1)">◀</button>
     <b style="font-size:18px;min-width:115px;text-align:center">${y} 年 ${m + 1} 月</b>
     <button class="btn" onclick="shiftMonth(1)">▶</button>
     <button class="btn ${S.view === 'cal' ? 'pri' : ''}" onclick="S.view='cal';draw()">月曆</button>
     <button class="btn ${S.view === 'list' ? 'pri' : ''}" onclick="S.view='list';draw()">列表</button>
-    <input id="aq" placeholder="搜尋活動名稱、類型或地點" style="min-width:210px;flex:1;max-width:300px" value="${esc(S.aq)}" oninput="S.aq=this.value;draw();focusEnd('#aq')">
+    <input id="aq" placeholder="搜尋活動名稱、類型或地點" autocomplete="off" style="min-width:210px;flex:1;max-width:300px" value="${esc(S.aq)}">
   </div>
   <div class="card" style="padding:12px 16px;margin-bottom:14px">
     ${T.map(t => `<span style="margin-right:14px;font-size:16px;display:inline-block"><span class="dot" style="background:${t[1]}"></span>${t[0]}</span>`).join('')}
-  </div>`;
-
-  if (S.view === 'cal') {
-    h += '<div class="card cal">' + '日一二三四五六'.split('').map(x => `<div class="h">${x}</div>`).join('') + '<div></div>'.repeat(f);
-    for (let d = 1; d <= n; d++) {
-      const list = yrActs().filter(a => a.date === ds(d) && fa(a));
-      h += `<div class="d"><b>${d}</b>${list.map(a => `<span class="ev ${a.cx ? 'x' : ''}" style="background:${T[a.t]?.[1] || '#6b7280'}" onclick="evt('${esc(a.id)}')">${esc(a.name)}</span>`).join('')}</div>`;
-    }
-    h += '</div>';
-  } else {
-    const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
-    const list = yrActs().filter(a => a.date.startsWith(ym) && fa(a)).sort((a, b) => a.date.localeCompare(b.date));
-    h += `<div class="card">${list.map(a => `<div class="list-row" onclick="evt('${esc(a.id)}')"><span class="tag" style="background:${T[a.t]?.[1] || '#6b7280'}">${T[a.t]?.[0] || '其他'}</span><span>${esc(a.date)} ${esc(a.time)} <b>${esc(a.name)}</b>（${esc(a.loc)}）${a.cx ? '【已取消】' : ''}</span></div>`).join('') || '<p class="mu">本月無活動</p>'}</div>`;
-  }
-  return h;
+  </div>
+  <div id="calBody">${buildCalBodyHtml()}</div>`;
 }
 
 function shiftMonth(delta) {
@@ -521,8 +561,8 @@ function shiftMonth(delta) {
   draw();
 }
 
-function stats() {
-  const q = S.q.toLowerCase();
+function buildStatsTableHtml() {
+  const q = S.q.trim().toLowerCase();
   let c = cnt().filter(p =>
     p.name.toLowerCase().includes(q) ||
     p.id.toLowerCase().includes(q) ||
@@ -533,14 +573,8 @@ function stats() {
     S.sort === 'dept' ? S.dir * a.dept.localeCompare(b.dept) :
     S.dir * ((S.sort === 'total' ? a.total - b.total : a.c[S.sort] - b.c[S.sort])));
 
-  const th = (k, t, cl = '') => `<th class="${cl}" onclick="S.dir=S.sort==='${k}'?-S.dir:-1;S.sort='${k}';draw()">${t}${S.sort === k ? (S.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
+  const th = (k, t, cl = '') => `<th class="${cl}" onclick="S.dir=S.sort==='${k}'?-S.dir:-1;S.sort='${k}';renderStatsBody()">${t}${S.sort === k ? (S.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
   return `
-  <div class="bar">
-    <input id="sq" placeholder="搜尋姓名、編號、處室或活動" style="min-width:240px" value="${esc(S.q)}" oninput="S.q=this.value;draw();focusEnd('#sq')">
-    <button class="btn pri" onclick="exportStatsExcel()">匯出統計 Excel</button>
-    <span class="mu">點欄位標題可排序；點姓名看個人明細</span>
-  </div>
-  <div class="card sc">
     <table>
       <tr>${th('name', '姓名')}${th('dept', '處室')}${T.map((t, i) => th(i, t[0], 'n')).join('')}${th('total', '總次數', 'n')}</tr>
       ${c.map(p => `<tr>
@@ -548,9 +582,23 @@ function stats() {
         <td>${esc(p.dept)}</td>
         ${p.c.map(x => `<td class="n">${x}</td>`).join('')}
         <td class="n"><b>${p.total}</b></td>
-      </tr>`).join('') || '<tr><td colspan="11" class="mu">尚無教職員資料，請先至「教職員名冊」匯入</td></tr>'}
-    </table>
-  </div>`;
+      </tr>`).join('') || '<tr><td colspan="11" class="mu">找不到符合的教職員或尚無資料</td></tr>'}
+    </table>`;
+}
+
+function renderStatsBody() {
+  const box = $('#statsBody');
+  if (box) box.innerHTML = buildStatsTableHtml();
+}
+
+function stats() {
+  return `
+  <div class="bar">
+    <input id="sq" placeholder="搜尋姓名、編號、處室或活動" autocomplete="off" style="min-width:240px" value="${esc(S.q)}">
+    <button class="btn pri" onclick="exportStatsExcel()">匯出統計 Excel</button>
+    <span class="mu">點欄位標題可排序；點姓名看個人明細</span>
+  </div>
+  <div id="statsBody" class="card sc">${buildStatsTableHtml()}</div>`;
 }
 
 function exportStatsExcel() {
@@ -566,7 +614,7 @@ function exportStatsExcel() {
   XLSX.writeFile(wb, `大明高中_${S.year}學年度_教職員招生參與統計.xlsx`);
 }
 
-function manage() {
+function buildManageBodyHtml() {
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const filtered = yrActs().filter(fa);
@@ -590,14 +638,6 @@ function manage() {
   </tr>`).join('') || `<tr><td colspan="8" class="mu">${emptyMsg}</td></tr>`;
 
   return `
-  <div class="bar">
-    <button class="btn pri" onclick="actForm()">＋ 新增活動</button>
-    <label class="btn" style="cursor:pointer">
-      匯入活動 Excel <input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleImportActs(event)">
-    </label>
-    <button class="btn" onclick="downloadActTemplate()">下載活動範本</button>
-    <input id="aq" placeholder="搜尋活動名稱、類型或地點" value="${esc(S.aq)}" oninput="S.aq=this.value;draw();focusEnd('#aq')">
-  </div>
   <div class="card sc">
     <div style="margin-bottom:10px">
       <b style="font-size:16px;color:var(--navy)">📅 預定活動</b>
@@ -612,6 +652,24 @@ function manage() {
     </div>
     <table>${tableHead}${renderRows(past, '本學年度尚無已結束的活動')}</table>
   </div>`;
+}
+
+function renderManageBody() {
+  const box = $('#manageBody');
+  if (box) box.innerHTML = buildManageBodyHtml();
+}
+
+function manage() {
+  return `
+  <div class="bar">
+    <button class="btn pri" onclick="actForm()">＋ 新增活動</button>
+    <label class="btn" style="cursor:pointer">
+      匯入活動 Excel <input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleImportActs(event)">
+    </label>
+    <button class="btn" onclick="downloadActTemplate()">下載活動範本</button>
+    <input id="aq" placeholder="搜尋活動名稱、類型或地點" autocomplete="off" value="${esc(S.aq)}">
+  </div>
+  <div id="manageBody">${buildManageBodyHtml()}</div>`;
 }
 
 function downloadActTemplate() {
@@ -693,9 +751,27 @@ function handleImportActs(e) {
   e.target.value = '';
 }
 
-function roster() {
-  const q = S.rq.toLowerCase();
+function buildRosterRowsHtml() {
+  const q = S.rq.trim().toLowerCase();
   const list = S.staff.filter(p => (p.id + p.name + p.dept).toLowerCase().includes(q));
+  return list.map(p => `<tr>
+    <td>${esc(p.id)}</td>
+    <td>${esc(p.name)}</td>
+    <td>${esc(p.dept)}</td>
+    <td>${p.on ? '<span style="color:var(--ok-tx);font-weight:600">在職</span>' : '<span class="mu">已停用</span>'}</td>
+    <td>
+      <button class="btn sm" onclick="staffForm('${esc(p.id)}')">修改</button>
+      <button class="btn sm ${p.on ? 'dg' : ''}" onclick="toggleStaff('${esc(p.id)}')">${p.on ? '停用' : '啟用'}</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="5" class="mu">找不到符合的教職員或尚無名冊</td></tr>';
+}
+
+function renderRosterBody() {
+  const tbody = $('#rosterBody');
+  if (tbody) tbody.innerHTML = buildRosterRowsHtml();
+}
+
+function roster() {
   return `
   <div class="bar">
     <label class="btn pri" style="cursor:pointer">
@@ -703,21 +779,14 @@ function roster() {
     </label>
     <button class="btn" onclick="downloadTemplate()">下載匯入範本</button>
     <button class="btn" onclick="staffForm()">＋ 新增教職員</button>
-    <input id="rq" placeholder="搜尋編號、姓名或處室" value="${esc(S.rq)}" oninput="S.rq=this.value;draw();focusEnd('#rq')">
+    <input id="rq" placeholder="搜尋編號、姓名或處室" autocomplete="off" value="${esc(S.rq)}">
   </div>
   <div class="card sc">
     <table>
-      <tr><th>教職員編號</th><th>姓名</th><th>處室</th><th>狀態</th><th>操作</th></tr>
-      ${list.map(p => `<tr>
-        <td>${esc(p.id)}</td>
-        <td>${esc(p.name)}</td>
-        <td>${esc(p.dept)}</td>
-        <td>${p.on ? '<span style="color:var(--ok-tx);font-weight:600">在職</span>' : '<span class="mu">已停用</span>'}</td>
-        <td>
-          <button class="btn sm" onclick="staffForm('${esc(p.id)}')">修改</button>
-          <button class="btn sm ${p.on ? 'dg' : ''}" onclick="toggleStaff('${esc(p.id)}')">${p.on ? '停用' : '啟用'}</button>
-        </td>
-      </tr>`).join('') || '<tr><td colspan="5" class="mu">尚無教職員名冊</td></tr>'}
+      <thead>
+        <tr><th>教職員編號</th><th>姓名</th><th>處室</th><th>狀態</th><th>操作</th></tr>
+      </thead>
+      <tbody id="rosterBody">${buildRosterRowsHtml()}</tbody>
     </table>
   </div>
   <p class="mu">以「教職員編號」識別人員，重複匯入會自動更新處室與姓名；停用後仍完整保留過去的參與紀錄。</p>`;
@@ -760,7 +829,6 @@ function handleImport(e) {
 
 function modal(h) { $('#md').innerHTML = `<div class="mask" onclick="if(event.target===this)closeM()"><div class="modal">${h}</div></div>`; }
 function closeM() { $('#md').innerHTML = ''; }
-function focusEnd(sel) { const e = $(sel); if (e) { e.focus(); e.setSelectionRange(999, 999); } }
 
 function evt(id) {
   const a = S.activities.find(x => x.id === id);
@@ -830,6 +898,7 @@ async function doCancel(id) {
     draw();
   } catch (err) { alert('取消失敗：' + err.message); }
 }
+
 let tempPl = new Set(), tempAc = new Set(), tempActId = '', tempActTitle = '';
 
 function attModal(id) {
@@ -839,7 +908,6 @@ function attModal(id) {
   tempPl = new Set(a.pl);
   tempAc = new Set(a.ac);
 
-  // 彈窗外框與搜尋框只建立一次，篩選時絕不重畫搜尋框
   modal(`
     <h3 style="margin-top:0">出席名單：${esc(tempActTitle)}</h3>
     <p class="mu">預計與實際分開記錄，僅「實際出席」計入統計。</p>
@@ -861,55 +929,14 @@ function attModal(id) {
     </div>
   `);
 
-  const input = $('#attq');
-  let isComposing = false;
-
-  // 支援注音輸入法組字，組字完成才篩選
-  input.addEventListener('compositionstart', () => {
-    isComposing = true;
-  });
-  input.addEventListener('compositionend', (e) => {
-    isComposing = false;
-    renderAttRows(e.target.value);
-  });
-  input.addEventListener('input', (e) => {
-    if (isComposing) return;
-    renderAttRows(e.target.value);
-  });
-  input.addEventListener('keydown', (e) => {
-    if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Enter') e.preventDefault();
-  });
-
+  bindSearch('#attq', val => renderAttRows(val));
   $('#copyPlBtn').addEventListener('click', () => {
     tempPl.forEach(x => tempAc.add(x));
-    renderAttRows(input.value);
+    renderAttRows($('#attq').value);
   });
-const list = S.staff
-    .filter(p =>
-      (p.on || tempPl.has(p.id) || tempAc.has(p.id)) &&
-      (p.name + p.dept + p.id).toLowerCase().includes(kw)
-    )
-    .sort((a, b) => {
-      const aChecked = (tempPl.has(a.id) || tempAc.has(a.id)) ? 1 : 0;
-      const bChecked = (tempPl.has(b.id) || tempAc.has(b.id)) ? 1 : 0;
-      return bChecked - aChecked;
-    });
+
   renderAttRows('');
 }
-
-// 篩選時只更新名單列 tbody，不動到搜尋框
-function renderAttRows(q = '') {
-  const kw = q.trim().toLowerCase();
-
-  $('#attBody').innerHTML = list.map(p => `<tr>
-    <td>${esc(p.name)}${p.on ? '' : ' (停用)'}</td>
-    <td>${esc(p.dept)}</td>
-    <td class="n"><input type="checkbox" ${tempPl.has(p.id) ? 'checked' : ''} onchange="this.checked?tempPl.add('${esc(p.id)}'):tempPl.delete('${esc(p.id)}')"></td>
-    <td class="n"><input type="checkbox" ${tempAc.has(p.id) ? 'checked' : ''} onchange="this.checked?tempAc.add('${esc(p.id)}'):tempAc.delete('${esc(p.id)}')"></td>
-  </tr>`).join('') || '<tr><td colspan="4" class="mu">找不到符合的教職員</td></tr>';
-}
-
 
 function renderAttRows(q = '') {
   const kw = q.trim().toLowerCase();
@@ -933,7 +960,9 @@ function renderAttRows(q = '') {
     <td class="n"><input type="checkbox" ${tempPl.has(p.id) ? 'checked' : ''} onchange="this.checked?tempPl.add('${esc(p.id)}'):tempPl.delete('${esc(p.id)}')"></td>
     <td class="n"><input type="checkbox" ${tempAc.has(p.id) ? 'checked' : ''} onchange="this.checked?tempAc.add('${esc(p.id)}'):tempAc.delete('${esc(p.id)}')"></td>
   </tr>`).join('') || '<tr><td colspan="4" class="mu">找不到符合的教職員</td></tr>';
-} {
+}
+
+async function saveAtt() {
   try {
     const data = await api('saveAttendance', { actId: tempActId, pl: [...tempPl], ac: [...tempAc] });
     S.staff = data.staff; S.activities = data.activities;
