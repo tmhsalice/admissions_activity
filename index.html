@@ -911,34 +911,29 @@ function renderAttRows(q = '') {
 }
 
 
-function renderAttModal(q = '') {
-  const list = S.staff.filter(p => (p.on || tempPl.has(p.id) || tempAc.has(p.id)) && (p.name + p.dept + p.id).toLowerCase().includes(q.toLowerCase()));
-  modal(`
-    <h3 style="margin-top:0">出席名單：${esc(tempActTitle)}</h3>
-    <p class="mu">預計與實際分開記錄，僅「實際出席」計入統計。</p>
-    <div class="bar">
-      <input id="attq" placeholder="快速篩選姓名或處室" value="${esc(q)}" oninput="renderAttModal(this.value);focusEnd('#attq')">
-      <button class="btn sm" onclick="tempPl.forEach(x=>tempAc.add(x));renderAttModal($('#attq').value)">將預計名單全勾為實際</button>
-    </div>
-    <div class="sc" style="max-height:46vh">
-      <table>
-        <tr><th>姓名</th><th>處室</th><th class="n">預計參與</th><th class="n">實際出席</th></tr>
-        ${list.map(p => `<tr>
-          <td>${esc(p.name)}${p.on ? '' : ' (停用)'}</td>
-          <td>${esc(p.dept)}</td>
-          <td class="n"><input type="checkbox" ${tempPl.has(p.id) ? 'checked' : ''} onchange="this.checked?tempPl.add('${esc(p.id)}'):tempPl.delete('${esc(p.id)}')"></td>
-          <td class="n"><input type="checkbox" ${tempAc.has(p.id) ? 'checked' : ''} onchange="this.checked?tempAc.add('${esc(p.id)}'):tempAc.delete('${esc(p.id)}')"></td>
-        </tr>`).join('')}
-      </table>
-    </div>
-    <div class="bar" style="margin-top:14px">
-      <button class="btn pri" onclick="saveAtt()">儲存名單</button>
-      <button class="btn" onclick="closeM()">關閉</button>
-    </div>
-  `);
-}
+function renderAttRows(q = '') {
+  const kw = q.trim().toLowerCase();
+  const list = S.staff
+    .filter(p =>
+      (p.on || tempPl.has(p.id) || tempAc.has(p.id)) &&
+      (p.name + p.dept + p.id).toLowerCase().includes(kw)
+    )
+    .sort((a, b) => {
+      const aChecked = (tempPl.has(a.id) || tempAc.has(a.id)) ? 1 : 0;
+      const bChecked = (tempPl.has(b.id) || tempAc.has(b.id)) ? 1 : 0;
+      return bChecked - aChecked;
+    });
 
-async function saveAtt() {
+  const tbody = $('#attBody');
+  if (!tbody) return;
+
+  tbody.innerHTML = list.map(p => `<tr>
+    <td>${esc(p.name)}${p.on ? '' : ' (停用)'}</td>
+    <td>${esc(p.dept)}</td>
+    <td class="n"><input type="checkbox" ${tempPl.has(p.id) ? 'checked' : ''} onchange="this.checked?tempPl.add('${esc(p.id)}'):tempPl.delete('${esc(p.id)}')"></td>
+    <td class="n"><input type="checkbox" ${tempAc.has(p.id) ? 'checked' : ''} onchange="this.checked?tempAc.add('${esc(p.id)}'):tempAc.delete('${esc(p.id)}')"></td>
+  </tr>`).join('') || '<tr><td colspan="4" class="mu">找不到符合的教職員</td></tr>';
+} {
   try {
     const data = await api('saveAttendance', { actId: tempActId, pl: [...tempPl], ac: [...tempAc] });
     S.staff = data.staff; S.activities = data.activities;
