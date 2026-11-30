@@ -538,6 +538,44 @@ function renderCalBody() {
   }
 }
 
+function buildWeekCardHtml() {
+  const now = new Date();
+  const day = now.getDay(); // 0=日, 1=一 ... 6=六
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+  const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+
+  const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const shortFmt = d => `${d.getMonth() + 1}/${d.getDate()}`;
+  const wdNames = ['日', '一', '二', '三', '四', '五', '六'];
+  const getWd = dateStr => {
+    const [yy, mm, dd] = dateStr.split('-').map(Number);
+    return wdNames[new Date(yy, mm - 1, dd).getDay()];
+  };
+
+  const startStr = fmt(mon);
+  const endStr = fmt(sun);
+  const weekList = yrActs()
+    .filter(a => a.date >= startStr && a.date <= endStr)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  return `
+  <div class="card" style="padding:16px 20px;margin-bottom:14px;border-left:4px solid var(--gold)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:${weekList.length ? '10px' : '4px'}">
+      <b style="font-size:16px;color:var(--navy)">📌 本週活動（${shortFmt(mon)} – ${shortFmt(sun)}）</b>
+      <span class="mu">共 ${weekList.filter(a => !a.cx).length} 場</span>
+    </div>
+    ${weekList.map(a => `
+      <div class="list-row" style="padding:8px 6px" onclick="evt('${esc(a.id)}')">
+        <span class="tag" style="background:${T[a.t]?.[1] || '#6b7280'}">${T[a.t]?.[0] || '其他'}</span>
+        <span>
+          <b>${esc(a.date.slice(5))}（${getWd(a.date)}）</b> ${esc(a.time)}
+          <b>${esc(a.name)}</b>（${esc(a.loc)}）${a.cx ? '<span style="color:var(--dg)">【已取消】</span>' : ''}
+        </span>
+      </div>`).join('') || '<p class="mu" style="margin:4px 0 0">本週尚無排定招生活動</p>'}
+  </div>`;
+}
+
 function cal() {
   const y = S.calY, m = S.m;
   return `
@@ -552,9 +590,9 @@ function cal() {
   <div class="card" style="padding:12px 16px;margin-bottom:14px">
     ${T.map(t => `<span style="margin-right:14px;font-size:16px;display:inline-block"><span class="dot" style="background:${t[1]}"></span>${t[0]}</span>`).join('')}
   </div>
+  ${buildWeekCardHtml()}
   <div id="calBody">${buildCalBodyHtml()}</div>`;
 }
-
 function shiftMonth(delta) {
   const d = new Date(S.calY, S.m + delta, 1);
   S.calY = d.getFullYear(); S.m = d.getMonth();
