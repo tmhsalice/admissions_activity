@@ -885,17 +885,23 @@ function attModal(id) {
     tempPl.forEach(x => tempAc.add(x));
     renderAttRows(input.value);
   });
-
+const list = S.staff
+    .filter(p =>
+      (p.on || tempPl.has(p.id) || tempAc.has(p.id)) &&
+      (p.name + p.dept + p.id).toLowerCase().includes(kw)
+    )
+    .sort((a, b) => {
+      const aChecked = (tempPl.has(a.id) || tempAc.has(a.id)) ? 1 : 0;
+      const bChecked = (tempPl.has(b.id) || tempAc.has(b.id)) ? 1 : 0;
+      return bChecked - aChecked;
+    });
   renderAttRows('');
 }
 
 // 篩選時只更新名單列 tbody，不動到搜尋框
 function renderAttRows(q = '') {
   const kw = q.trim().toLowerCase();
-  const list = S.staff.filter(p =>
-    (p.on || tempPl.has(p.id) || tempAc.has(p.id)) &&
-    (p.name + p.dept + p.id).toLowerCase().includes(kw)
-  );
+
   $('#attBody').innerHTML = list.map(p => `<tr>
     <td>${esc(p.name)}${p.on ? '' : ' (停用)'}</td>
     <td>${esc(p.dept)}</td>
