@@ -191,19 +191,15 @@ const T = [
   ['活動設攤','#9E2A2F'],['營隊體驗課程','#258DC4'],['介紹就讀','#65A30D'],['其他','#6B7280']
 ];
 
-const EMBED_PARAM = 
-  
-  
-new URLSearchParams(location.search).get('embed') || '';
+const EMBED_PARAM = new URLSearchParams(location.search).get('embed') || '';
 const IS_EMBED = EMBED_PARAM === 'guide' || EMBED_PARAM === 'cal' || EMBED_PARAM === 'home' || EMBED_PARAM === 'stats';
-const IS_STATS_ONLY = EMBED_PARAM === 'stats';
 
 const S = {
   staffId: localStorage.getItem('dm_staffId') || '',
   userName: localStorage.getItem('dm_staffName') || '',
   staff: [],
   activities: [],
-page: EMBED_PARAM === 'cal' ? 'cal' : (EMBED_PARAM === 'stats' ? 'stats' : 'home'),
+  page: EMBED_PARAM === 'cal' ? 'cal' : (EMBED_PARAM === 'stats' ? 'stats' : 'home'),
   embedTab: EMBED_PARAM === 'home' ? 'home' : (EMBED_PARAM === 'stats' ? 'stats' : 'cal'),
   year: '115',
   m: new Date().getMonth(),
@@ -443,103 +439,6 @@ function draw() {
   bindPageEvents(S.page);
 }
 
-    $('#root').innerHTML = `
-    <main>
-      <div class="embed-bar">
-        <div class="embed-tabs">
-          <button class="${S.embedTab === 'cal' ? 'on' : ''}" onclick="S.embedTab='cal';draw()">📅 招生行事曆</button>
-          <button class="${S.embedTab === 'home' ? 'on' : ''}" onclick="S.embedTab='home';draw()">📊 活動總覽</button>
-        </div>
-        <div class="yr-box">
-          <label>學年度</label>
-          <select onchange="S.year=this.value;draw()">
-            ${getYears().map(y => `<option value="${y}" ${String(S.year) === y ? 'selected' : ''}>${y} 學年度</option>`).join('')}
-          </select>
-        </div>
-      </div>
-      <div id="content"></div>
-    </main>`;
-    $('#content').innerHTML = S.embedTab === 'cal' ? cal() : home();
-    bindPageEvents(S.embedTab);
-    notifyHeight();
-    return;
-  }
-
-  document.body.classList.add('app-on');
-  const pages = [
-    ['home', '首頁總覽'],
-    ['cal', '招生行事曆'],
-    ['stats', '參與統計'],
-    ['manage', '活動管理'],
-    ['roster', '教職員名冊']
-  ];
-  $('#root').innerHTML = `
-  <header class="side">
-    <div class="brand-box">
-      <div class="brand-top">
-        <img src="${LOGO_URL}" alt="大明高級中學校徽" onerror="this.style.display='none'">
-        <p class="brand-note">內部使用・請勿外流</p>
-      </div>
-      <h1>大明高級中學</h1>
-      <p class="en-title">TA-MING HIGH SCHOOL</p>
-      <p class="sys-sub">招生活動管理系統</p>
-    </div>
-    <nav class="side-nav">${pages.map(([k, v]) => `<button class="${S.page === k ? 'on' : ''}" onclick="S.page='${k}';draw()">${v}</button>`).join('')}</nav>
-    <div class="ft">
-      登入者：<b style="color:#fff">${esc(S.userName || S.staffId)}</b><br>
-      <button class="ft-btn" onclick="loadAll()">重新整理</button>
-      <a href="${GUIDE_URL}" class="ft-btn">回招生手冊</a>
-      <div class="ft-copy">本系統僅供校內招生同仁使用。<br>網頁相關問題與內容更新，請洽 #251 思婷</div>
-    </div>
-  </header>
-
-  <div class="m-top">
-    <div class="m-brand">
-      <img src="${LOGO_URL}" alt="" onerror="this.style.display='none'">
-      <div>
-        <div class="m-brand-t">大明高級中學</div>
-        <div class="m-brand-s">招生活動管理系統</div>
-      </div>
-    </div>
-    <button class="m-menu-btn" onclick="S.drawerOpen=true;draw()">☰</button>
-  </div>
-
-  <div class="m-drawer-mask ${S.drawerOpen ? 'open' : ''}" onclick="if(event.target===this){S.drawerOpen=false;draw()}">
-    <div class="m-drawer">
-      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--navylight);padding-bottom:12px">
-        <b style="color:var(--gold)">系統資訊</b>
-        <button class="ft-btn" style="margin:0" onclick="S.drawerOpen=false;draw()">✕</button>
-      </div>
-      <div style="font-size:14px">登入者：<b>${esc(S.userName || S.staffId)}</b></div>
-      <button class="ft-btn" style="width:100%;text-align:center;padding:8px" onclick="S.drawerOpen=false;loadAll()">🔄 重新整理資料</button>
-      <a href="${GUIDE_URL}" class="ft-btn" style="width:100%;text-align:center;padding:8px">📖 返回招生工作手冊</a>
-      <div class="ft-copy" style="margin-top:auto">本系統僅供校內招生同仁使用。<br>網頁相關問題與內容更新，請洽 #251 思婷</div>
-    </div>
-  </div>
-
-  <nav class="m-nav">
-    ${pages.map(([k, v]) => `<button class="${S.page === k ? 'on' : ''}" onclick="S.page='${k}';draw()">${ICONS[k]}<span>${v.replace('招生活動','活動').replace('教職員','名冊').replace('招生','')}</span></button>`).join('')}
-  </nav>
-
-  <main>
-    <div class="page-hd">
-      <div>
-        <div class="sec">TA-MING ADMISSIONS</div>
-        <h2 class="pt">${pages.find(x => x[0] === S.page)[1]}</h2>
-      </div>
-      <div class="yr-box">
-        <label>學年度</label>
-        <select onchange="S.year=this.value;draw()">
-          ${getYears().map(y => `<option value="${y}" ${String(S.year) === y ? 'selected' : ''}>${y} 學年度</option>`).join('')}
-        </select>
-      </div>
-    </div>
-    <div id="content"></div>
-  </main>`;
-  $('#content').innerHTML = ({ home, cal, stats, manage, roster }[S.page])();
-  bindPageEvents(S.page);
-}
-
 function home() {
   const as = yrActs().filter(a => !a.cx);
   const c = cnt();
@@ -642,7 +541,7 @@ function renderCalBody() {
 
 function buildWeekCardHtml() {
   const now = new Date();
-  const day = now.getDay(); // 0=日, 1=一 ... 6=六
+  const day = now.getDay();
   const diffToMon = day === 0 ? -6 : 1 - day;
   const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
   const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
