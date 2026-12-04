@@ -191,7 +191,10 @@ const T = [
   ['活動設攤','#9E2A2F'],['營隊體驗課程','#258DC4'],['介紹就讀','#65A30D'],['其他','#6B7280']
 ];
 
-const EMBED_PARAM = new URLSearchParams(location.search).get('embed') || '';
+const EMBED_PARAM = 
+  
+  
+new URLSearchParams(location.search).get('embed') || '';
 const IS_EMBED = EMBED_PARAM === 'guide' || EMBED_PARAM === 'cal' || EMBED_PARAM === 'home' || EMBED_PARAM === 'stats';
 const IS_STATS_ONLY = EMBED_PARAM === 'stats';
 
@@ -201,7 +204,7 @@ const S = {
   staff: [],
   activities: [],
 page: EMBED_PARAM === 'cal' ? 'cal' : (EMBED_PARAM === 'stats' ? 'stats' : 'home'),
-  embedTab: EMBED_PARAM === 'home' ? 'home' : 'cal',
+  embedTab: EMBED_PARAM === 'home' ? 'home' : (EMBED_PARAM === 'stats' ? 'stats' : 'cal'),
   year: '115',
   m: new Date().getMonth(),
   calY: new Date().getFullYear(),
@@ -342,25 +345,28 @@ function draw() {
 if (IS_EMBED) {
     document.body.classList.add('embed-on');
     document.body.classList.remove('app-on');
-
-    if (IS_STATS_ONLY) {
-      $('#root').innerHTML = `
-      <main>
-        <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
-          <div class="yr-box">
-            <label>學年度</label>
-            <select onchange="S.year=this.value;draw()">
-              ${getYears().map(y => `<option value="${y}" ${String(S.year) === y ? 'selected' : ''}>${y} 學年度</option>`).join('')}
-            </select>
-          </div>
+    $('#root').innerHTML = `
+    <main>
+      <div class="embed-bar">
+        <div class="embed-tabs">
+          <button class="${S.embedTab === 'cal' ? 'on' : ''}" onclick="S.embedTab='cal';draw()">📅 招生行事曆</button>
+          <button class="${S.embedTab === 'home' ? 'on' : ''}" onclick="S.embedTab='home';draw()">📊 活動總覽</button>
+          <button class="${S.embedTab === 'stats' ? 'on' : ''}" onclick="S.embedTab='stats';draw()">📋 參與統計</button>
         </div>
-        <div id="content"></div>
-      </main>`;
-      $('#content').innerHTML = stats();
-      bindPageEvents('stats');
-      notifyHeight();
-      return;
-    }
+        <div class="yr-box">
+          <label>學年度</label>
+          <select onchange="S.year=this.value;draw()">
+            ${getYears().map(y => `<option value="${y}" ${String(S.year) === y ? 'selected' : ''}>${y} 學年度</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div id="content"></div>
+    </main>`;
+    $('#content').innerHTML = S.embedTab === 'cal' ? cal() : (S.embedTab === 'stats' ? stats() : home());
+    bindPageEvents(S.embedTab);
+    notifyHeight();
+    return;
+  }
 
     $('#root').innerHTML = `
     <main>
