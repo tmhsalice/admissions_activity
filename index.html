@@ -192,14 +192,15 @@ const T = [
 ];
 
 const EMBED_PARAM = new URLSearchParams(location.search).get('embed') || '';
-const IS_EMBED = EMBED_PARAM === 'guide' || EMBED_PARAM === 'cal' || EMBED_PARAM === 'home';
+const IS_EMBED = EMBED_PARAM === 'guide' || EMBED_PARAM === 'cal' || EMBED_PARAM === 'home' || EMBED_PARAM === 'stats';
+const IS_STATS_ONLY = EMBED_PARAM === 'stats';
 
 const S = {
   staffId: localStorage.getItem('dm_staffId') || '',
   userName: localStorage.getItem('dm_staffName') || '',
   staff: [],
   activities: [],
-  page: EMBED_PARAM === 'cal' ? 'cal' : 'home',
+page: EMBED_PARAM === 'cal' ? 'cal' : (EMBED_PARAM === 'stats' ? 'stats' : 'home'),
   embedTab: EMBED_PARAM === 'home' ? 'home' : 'cal',
   year: '115',
   m: new Date().getMonth(),
@@ -338,9 +339,29 @@ function bindPageEvents(activePage) {
 }
 
 function draw() {
-  if (IS_EMBED) {
+if (IS_EMBED) {
     document.body.classList.add('embed-on');
     document.body.classList.remove('app-on');
+
+    if (IS_STATS_ONLY) {
+      $('#root').innerHTML = `
+      <main>
+        <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+          <div class="yr-box">
+            <label>學年度</label>
+            <select onchange="S.year=this.value;draw()">
+              ${getYears().map(y => `<option value="${y}" ${String(S.year) === y ? 'selected' : ''}>${y} 學年度</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div id="content"></div>
+      </main>`;
+      $('#content').innerHTML = stats();
+      bindPageEvents('stats');
+      notifyHeight();
+      return;
+    }
+
     $('#root').innerHTML = `
     <main>
       <div class="embed-bar">
