@@ -871,7 +871,28 @@ function closeM() { $('#md').innerHTML = ''; }
 
 function evt(id) {
   const a = S.activities.find(x => x.id === id);
-  const names = ids => ids.map(i => S.staff.find(p => p.id === i)?.name || i).join('、') || '無';
+  if (!a) return;
+  const names = ids => (ids || []).map(i => S.staff.find(p => p.id === i)?.name || i).join('、') || '無';
+
+  if (IS_EMBED) {
+    window.parent.postMessage({
+      type: 'openActivityDetail',
+      activity: {
+        category: T[a.t]?.[0] || '其他',
+        title: a.name + (a.cx ? '（已取消）' : ''),
+        date: a.date + (a.time ? ' ' + a.time : ''),
+        location: `${a.loc}（${a.cls || 0}班／${a.ppl || 0}人）`,
+        note: a.note || '無',
+        staff: names(a.ac) !== '無' ? names(a.ac) : names(a.pl),
+        expected: names(a.pl),
+        actual: names(a.ac),
+        expectedCount: (a.pl || []).length,
+        actualCount: (a.ac || []).length
+      }
+    }, '*');
+    return;
+  }
+
   modal(`
     <span class="tag" style="background:${T[a.t]?.[1] || '#6b7280'}">${T[a.t]?.[0] || '其他'}</span>
     <h3 style="margin:8px 0">${esc(a.name)}${a.cx ? '（已取消）' : ''}</h3>
