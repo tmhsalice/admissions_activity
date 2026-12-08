@@ -906,7 +906,30 @@ function evt(id) {
 
 function person(id) {
   const p = cnt().find(x => x.id === id);
+  if (!p) return;
   const l = yrActs().filter(a => !a.cx && a.ac.includes(id)).sort((a, b) => b.date.localeCompare(a.date));
+
+  if (IS_EMBED) {
+    window.parent.postMessage({
+      type: 'openPersonDetail',
+      person: {
+        id: p.id,
+        name: p.name,
+        dept: p.dept,
+        year: S.year,
+        total: p.total,
+        activities: l.map(a => ({
+          date: a.date,
+          name: a.name,
+          category: T[a.t]?.[0] || '其他',
+          color: T[a.t]?.[1] || '#6B7280',
+          loc: a.loc
+        }))
+      }
+    }, '*');
+    return;
+  }
+
   modal(`
     <h3 style="margin-top:0">${esc(p.name)}（${esc(p.id)}）</h3>
     <p class="mu">${esc(p.dept)}｜${S.year} 學年度實際參與 ${p.total} 次</p>
